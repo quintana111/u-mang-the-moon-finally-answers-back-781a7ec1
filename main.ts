@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
+// The Moon's comeback: four billion years of listening, zero goodnights back.
 const ENTRY =
   "Yes, I heard your wish. No, I'm not granting it — I've hung here four billion years and not one of you has ever wished me goodnight back.";
 
