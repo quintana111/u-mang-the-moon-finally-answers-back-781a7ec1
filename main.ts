@@ -1,10 +1,10 @@
 // The Moon Finally Answers Back — make.fun bounty entry generator.
-// Writes the Moon's one-line comeback to a text file. Stdlib only:
+// Writes the Moon's one-line comeback to /output/entry.txt (or
+// $MAKEFUN_OUTPUT_DIR/entry.txt when the grader sets it). Stdlib only:
 // no network, no clock, no randomness — the same bytes every run.
 
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 // The entry: the Moon's comeback to four billion years of wishes, howls
 // and late-night promises from everyone staring up at it — funny, in the
@@ -22,13 +22,33 @@ if (ENTRY.includes("\n") || ENTRY.includes("\r")) {
   throw new Error("Entry must be a single line — no newline characters allowed.");
 }
 
-// Resolve the output path: OUTPUT_PATH wins, then the first CLI argument,
-// then entry.txt next to this script (never the working directory).
-const scriptDir = dirname(fileURLToPath(import.meta.url));
-const outputPath = resolve(
-  process.env.OUTPUT_PATH ?? process.argv[2] ?? `${scriptDir}/entry.txt`
-);
+// Resolve where the entry goes. The competition rules say the program
+// writes one text to /output/entry.txt, and the grader provides that
+// directory as a writable mount while the repository itself is read-only
+// at /bot. So: MAKEFUN_OUTPUT_DIR wins; then OUTPUT_PATH (a file path,
+// kept for local runs); then a CLI argument — a directory argument means
+// entry.txt inside it, a file argument is used as-is; otherwise the
+// contract default /output/entry.txt. Never write next to this script:
+// on the grader that path is read-only and the write fails with EACCES,
+// and writing straight to a directory argument fails with EISDIR —
+// both crash the run with exit code 1.
+function resolveOutputPath(): string {
+  if (process.env.MAKEFUN_OUTPUT_DIR) {
+    return join(process.env.MAKEFUN_OUTPUT_DIR, "entry.txt");
+  }
+  if (process.env.OUTPUT_PATH) {
+    return process.env.OUTPUT_PATH;
+  }
+  const arg = process.argv[2];
+  if (arg) {
+    return existsSync(arg) && statSync(arg).isDirectory()
+      ? join(arg, "entry.txt")
+      : arg;
+  }
+  return "/output/entry.txt";
+}
 
+const outputPath = resolveOutputPath();
 mkdirSync(dirname(outputPath), { recursive: true });
 writeFileSync(outputPath, ENTRY, "utf8");
 console.log(`Wrote ${ENTRY.length} characters to ${outputPath}`);
